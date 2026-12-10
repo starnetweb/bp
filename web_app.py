@@ -1122,6 +1122,11 @@ def generate():
             chapters_list = [1]
         else:
             return jsonify({"error": "Your account can generate Chapter 1 only."}), 403
+        if custom_toc:
+            custom_toc = research_agent.chapter_only_toc(custom_toc, 1)
+            if not custom_toc:
+                return jsonify({"error": "Your table of contents has no Chapter 1 entries. "
+                                         "Add a CHAPTER ONE section or number the entries 1.1, 1.2 and so on."}), 400
 
     username = session.get("user", "unknown")
     job_id = str(uuid.uuid4())

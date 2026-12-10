@@ -814,6 +814,24 @@ def _parse_chapter_sections(custom_toc: str, chapter_num: int,
     return []
 
 
+def chapter_only_toc(custom_toc: str, chapter_num: int = 1) -> str:
+    """
+    Cut a custom TOC down to one chapter, keeping its title, sections and
+    bracketed notes. Returns "" when the TOC has nothing for that chapter.
+    """
+    sections = _parse_chapter_sections(custom_toc, chapter_num, sole_chapter=True)
+    if not sections:
+        return ""
+    title = extract_chapter_titles_from_custom_toc(custom_toc).get(chapter_num) \
+        or CHAPTER_SUBTITLES.get(chapter_num, "")
+    word = _CHAPTER_WORD_FORMS[chapter_num][0]
+    lines = [f"CHAPTER {word}: {title}".rstrip(": ")]
+    for name, notes in sections:
+        lines.append(name)
+        lines.extend(f"({n})" for n in notes)
+    return "\n".join(lines)
+
+
 def _custom_structure_prompt(default_prompt: str, chapter_num: int,
                              sections: list, target_words: int) -> str:
     """Replace the default subsection list in a chapter prompt with the researcher's own."""
