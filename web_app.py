@@ -465,6 +465,8 @@ input:focus{border-color:var(--accent)}
 .ch-btn{flex:1;min-width:52px;padding:10px 4px;text-align:center;background:#0F1923;border:1.5px solid var(--border);border-radius:8px;cursor:pointer;font-size:.88rem;font-weight:700;color:var(--muted);transition:all .2s;user-select:none}
 .ch-btn:hover{border-color:var(--accent);color:var(--accent)}
 .ch-btn.selected{background:var(--accent);border-color:var(--accent);color:#fff}
+.ch-btn.locked{opacity:.35;cursor:not-allowed;pointer-events:none}
+.ch-note{font-size:.72rem;color:var(--muted);margin-top:6px}
 .ch-sub{display:block;font-size:.6rem;margin-top:3px;font-weight:400;opacity:.8}
 .ch-quick{display:flex;gap:6px;margin-top:7px;flex-wrap:wrap}
 .ch-quick button{background:none;border:1px solid var(--border);border-radius:5px;color:var(--muted);font-size:.72rem;padding:4px 9px;cursor:pointer;transition:all .2s}
@@ -598,7 +600,7 @@ input:focus{border-color:var(--accent)}
           <div class="ch-btn selected" data-ch="4" onclick="toggleChapter(this)">4<span class="ch-sub">Results</span></div>
           <div class="ch-btn selected" data-ch="5" onclick="toggleChapter(this)">5<span class="ch-sub">Conclusions</span></div>
         </div>
-        <div class="ch-quick">
+        <div class="ch-quick"{% if not is_admin %} style="display:none"{% endif %}>
           <button type="button" onclick="setChapters('all')">All</button>
           <button type="button" onclick="setChapters('1')">Ch 1 only</button>
           <button type="button" onclick="setChapters('1-3')">Ch 1–3</button>
@@ -606,6 +608,7 @@ input:focus{border-color:var(--accent)}
           <button type="button" onclick="setChapters('none')">Clear</button>
         </div>
         <div class="ch-summary" id="ch-summary">Chapters: 1, 2, 3, 4, 5 (complete)</div>
+        {% if not is_admin %}<div class="ch-note">Your account can generate Chapter 1 only.</div>{% endif %}
       </div>
 
       <div class="form-group">
@@ -707,6 +710,7 @@ input:focus{border-color:var(--accent)}
 </main>
 
 <script>
+const IS_ADMIN={{ "true" if is_admin else "false" }};
 let jobId=null, sse=null, selectedLevel='undergraduate';
 
 function selectLevel(el){
@@ -752,11 +756,13 @@ function updateChSummary(){
 }
 
 function toggleChapter(el){
+  if(!IS_ADMIN) return;
   el.classList.toggle('selected');
   updateChSummary();
 }
 
 function setChapters(preset){
+  if(!IS_ADMIN) preset='1';
   const btns=document.querySelectorAll('.ch-btn');
   btns.forEach(b=>{
     const n=parseInt(b.dataset.ch);
@@ -958,6 +964,10 @@ function reset(){
   setChapters('all');
   setStep(1);
 }
+if(!IS_ADMIN){
+  document.querySelectorAll('.ch-btn').forEach(b=>{if(b.dataset.ch!=='1')b.classList.add('locked');});
+  setChapters('1');
+}
 </script>
 </body>
 </html>
@@ -1056,7 +1066,7 @@ def admin_remove_user(username):
 @app.route("/")
 @login_required
 def index():
-    return render_template_string(HTML)
+    return render_template_string(HTML, is_admin=bool(session.get("is_admin")))
 
 
 @app.route("/generate", methods=["POST"])
@@ -1107,6 +1117,11 @@ def generate():
         research_level = "undergraduate"
 
     chapters_list = research_agent.parse_chapters(chapters_raw)
+    if not session.get("is_admin"):
+        if chapters_raw in (None, "") or chapters_list == [1]:
+            chapters_list = [1]
+        else:
+            return jsonify({"error": "Your account can generate Chapter 1 only."}), 403
 
     username = session.get("user", "unknown")
     job_id = str(uuid.uuid4())
